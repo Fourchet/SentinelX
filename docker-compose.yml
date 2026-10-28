@@ -1,0 +1,4 @@
+name: sentinelx
+
+include:
+  - monitoring/grafana/compose.yml
