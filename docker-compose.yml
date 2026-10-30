@@ -1,4 +1,6 @@
 name: sentinelx
 
 include:
+  - supportdesk/docker-compose.yml
+  - monitoring/prometheus/compose.yml
   - monitoring/grafana/compose.yml
