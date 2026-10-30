@@ -5,6 +5,7 @@ const path = require('path')
 const db = require('./database/db')
 const seed = require('./database/seed')
 const { isAuthenticated } = require('./middleware/auth')
+const { metricsMiddleware, metricsHandler } = require('./middleware/metrics')
 
 const authRouter = require('./routes/auth')
 const ticketsRouter = require('./routes/tickets')
@@ -25,6 +26,9 @@ app.set('views', path.join(__dirname, 'views'))
 
 app.use(express.urlencoded({ extended: false }))
 app.use(express.static(path.join(__dirname, 'public')))
+
+app.get('/metrics', metricsHandler)
+app.use(metricsMiddleware)
 
 app.use(session({
   secret: process.env.SESSION_SECRET || 'dev-secret',
