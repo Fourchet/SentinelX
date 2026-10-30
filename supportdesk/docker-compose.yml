@@ -14,3 +14,9 @@ services:
       - SESSION_SECRET=dev-secret-change-in-prod
       - PORT=3000
     restart: unless-stopped
+    networks:
+      - sentinel_net
+
+networks:
+  sentinel_net:
+    name: sentinel_net
