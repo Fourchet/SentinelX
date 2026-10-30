@@ -39,9 +39,9 @@ The admin password is only read the first time Grafana starts. To change it, edi
 
 The dashboard uses these metrics from SupportDesk `/metrics`:
 
-- `http_requests_total` with the labels `method`, `route`, `status_code`
-- `http_request_duration_seconds` (histogram) with the same labels
-- `auth_attempts_total` with the label `result` (`success` or `failure`)
+- `supportdesk_http_requests_total` with the labels `method`, `route`, `status_code`
+- `supportdesk_http_request_duration_seconds` (histogram) with the labels `method`, `route`
+- `supportdesk_login_attempts_total` with the label `result` (`success` or `failure`)
 
 The Prometheus job must be named `supportdesk`.
 

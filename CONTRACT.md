@@ -1,6 +1,6 @@
 # SentinelX Contract
 
-**Version:** 1.0
+**Version:** 1.1
 
 This document defines the shared decisions of the team: log format, metrics endpoint, ports, network, and environment variables.
 
@@ -44,6 +44,13 @@ All fields are mandatory. They are never missing and never `null`. Unknown text:
 - Endpoint: `GET /metrics`.
 - Format: Prometheus text format. A non-compliant format is silently rejected by the scraper, so it must be checked.
 - Prometheus scrapes `supportdesk:3000/metrics`.
+
+- Metrics:
+  - `supportdesk_http_requests_total` (counter): `method`, `route`, `status_code`
+  - `supportdesk_http_request_duration_seconds` (histogram): `method`, `route`
+  - `supportdesk_login_attempts_total` (counter): `result` = `success` | `failure`
+- `route` is the Express route pattern (`/tickets/:id`), `unmatched` if no route matches.
+- Prometheus job name: `supportdesk`.
 
 ---
 
