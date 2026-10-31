@@ -1,0 +1,108 @@
+<!--
+  SupportDesk custom rules (Sentinel X, step 1).
+  Input: one flat JSON line per event, decoded by the native "json" decoder (CONTRACT.md section 1).
+  Decoded fields are referenced here without the "data." prefix (it only appears in the alerts).
+  IDs: 100000-100999 are reserved for this project.
+-->
+<group name="supportdesk,">
+
+  <!-- Base rule: only our application events. Level 0 = no alert, children use if_sid. -->
+  <rule id="100000" level="0">
+    <if_sid>86600</if_sid>
+    <field name="event_type" type="pcre2">^(auth_success|auth_failure|http_request|server_error)$</field>
+    <description>SupportDesk: application event.</description>
+  </rule>
+
+  <!-- Authentication -->
+  <rule id="100001" level="5">
+    <if_sid>100000</if_sid>
+    <field name="event_type">^auth_failure$</field>
+    <description>SupportDesk: authentication failure.</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+    <group>authentication_failed,</group>
+  </rule>
+
+  <!-- 5 failures in 60 s from the same source_ip (the current event counts as one). -->
+  <rule id="100002" level="10" frequency="5" timeframe="60">
+    <if_matched_sid>100001</if_matched_sid>
+    <same_field>source_ip</same_field>
+    <description>SupportDesk: brute force on login (5 failures in 60s from the same source_ip).</description>
+    <mitre>
+      <id>T1110.001</id>
+    </mitre>
+    <group>authentication_failures,</group>
+  </rule>
+
+  <!-- SQL injection patterns, in the query string and in the body. -->
+  <rule id="100010" level="10">
+    <if_sid>100000</if_sid>
+    <field name="query" type="pcre2">(?i)(?:union(?:\s|\+|%20)+(?:all(?:\s|\+|%20)+)?select|(?:'|%27)(?:\s|\+|%20)*(?:or|and)(?:\s|\+|%20)|(?:\s|\+|%20)(?:or|and)(?:\s|\+|%20)+(?:'|%27)?\d+(?:'|%27)?(?:\s|\+|%20)*(?:=|%3d)|(?:'|%27)(?:\s|\+|%20)*(?:--|%2d%2d|#|%23)|sqlite_master|information_schema|sleep\((?:\s|\+|%20)*\d|;(?:\s|\+|%20)*(?:drop|insert|update|delete)(?:\s|\+|%20))</field>
+    <description>SupportDesk: SQL injection pattern in the query string.</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>web,attack,sql_injection,</group>
+  </rule>
+
+  <rule id="100011" level="10">
+    <if_sid>100000</if_sid>
+    <field name="body" type="pcre2">(?i)(?:union(?:\s|\+|%20)+(?:all(?:\s|\+|%20)+)?select|(?:'|%27)(?:\s|\+|%20)*(?:or|and)(?:\s|\+|%20)|(?:\s|\+|%20)(?:or|and)(?:\s|\+|%20)+(?:'|%27)?\d+(?:'|%27)?(?:\s|\+|%20)*(?:=|%3d)|(?:'|%27)(?:\s|\+|%20)*(?:--|%2d%2d|#|%23)|sqlite_master|information_schema|sleep\((?:\s|\+|%20)*\d|;(?:\s|\+|%20)*(?:drop|insert|update|delete)(?:\s|\+|%20))</field>
+    <description>SupportDesk: SQL injection pattern in the request body.</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>web,attack,sql_injection,</group>
+  </rule>
+
+  <!-- Path traversal (GET /kb/view?doc=...). -->
+  <rule id="100020" level="10">
+    <if_sid>100000</if_sid>
+    <field name="query" type="pcre2">(?i)(?:\.\.|%2e%2e)(?:/|\\|%2f|%5c)</field>
+    <description>SupportDesk: path traversal pattern in the query string.</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>web,attack,path_traversal,</group>
+  </rule>
+
+  <!-- Scan: base rule on 404 (level 1 + no_log so it can feed if_matched_sid without alerting). -->
+  <rule id="100030" level="1">
+    <if_sid>100000</if_sid>
+    <field name="status_code">^404$</field>
+    <description>SupportDesk: HTTP 404 response.</description>
+    <options>no_log</options>
+  </rule>
+
+  <!-- 10 x 404 in 30 s from the same source_ip. -->
+  <rule id="100031" level="8" frequency="10" timeframe="30">
+    <if_matched_sid>100030</if_matched_sid>
+    <same_field>source_ip</same_field>
+    <description>SupportDesk: scan suspected (10 HTTP 404 in 30s from the same source_ip).</description>
+    <mitre>
+      <id>T1595.002</id>
+    </mitre>
+    <group>web,attack,recon,</group>
+  </rule>
+
+  <!-- Server errors (5xx). -->
+  <rule id="100040" level="7">
+    <if_sid>100000</if_sid>
+    <field name="event_type">^server_error$</field>
+    <description>SupportDesk: server error (HTTP 5xx).</description>
+    <group>web,application_error,</group>
+  </rule>
+
+  <!-- The SQLite error text leaks into "message": probable SQL injection probing. -->
+  <rule id="100041" level="10">
+    <if_sid>100040</if_sid>
+    <field name="message" type="pcre2">(?i)unrecognized token|syntax error|SQLITE_|no such (?:table|column)|incomplete input</field>
+    <description>SupportDesk: SQL error raised by a request (probable SQL injection probing).</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>web,attack,sql_injection,</group>
+  </rule>
+
+</group>

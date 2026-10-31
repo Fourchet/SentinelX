@@ -1,0 +1,14 @@
+# Merged automatically by `docker compose` with the official docker-compose.yml.
+# Gives the manager read-only access to the SupportDesk logs (CONTRACT.md section 3)
+# and installs our custom rules (copied into /var/ossec/etc/rules at container start).
+# The supportdesk_logs volume is created by the application stack: start it first.
+services:
+  wazuh.manager:
+    volumes:
+      - supportdesk_logs:/var/log/supportdesk:ro
+      - ./config/wazuh_cluster/local_rules.xml:/wazuh-config-mount/etc/rules/local_rules.xml
+
+volumes:
+  supportdesk_logs:
+    external: true
+    name: supportdesk_logs

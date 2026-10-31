@@ -13,6 +13,9 @@ services:
     environment:
       - SESSION_SECRET=dev-secret-change-in-prod
       - PORT=3000
+      - LOG_FILE=/app/logs/supportdesk.log
+    volumes:
+      - supportdesk_logs:/app/logs
     restart: unless-stopped
     networks:
       - sentinel_net
@@ -20,3 +23,7 @@ services:
 networks:
   sentinel_net:
     name: sentinel_net
+
+volumes:
+  supportdesk_logs:
+    name: supportdesk_logs
