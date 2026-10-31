@@ -6,6 +6,7 @@ const db = require('./database/db')
 const seed = require('./database/seed')
 const { isAuthenticated } = require('./middleware/auth')
 const { metricsMiddleware, metricsHandler } = require('./middleware/metrics')
+const logger = require('./middleware/logger')
 
 const authRouter = require('./routes/auth')
 const ticketsRouter = require('./routes/tickets')
@@ -36,6 +37,9 @@ app.use(session({
   saveUninitialized: false
 }))
 
+// After the session, before the routers (CONTRACT.md section 1)
+app.use(logger)
+
 app.get('/', (req, res) => res.redirect('/login'))
 
 app.use('/', authRouter)
@@ -64,8 +68,9 @@ app.get('/dashboard', isAuthenticated, (req, res) => {
   res.render('dashboard', { user, stats: { total, open, inProgress, urgent }, recent })
 })
 
-// Global error handler -- instrument this to capture 500 events
+// Global error handler: the logger turns the 500 into a server_error event
 app.use((err, req, res, next) => {
+  res.locals.errorMessage = err.message // read by middleware/logger.js
   res.status(500).send('Internal server error')
 })
 
