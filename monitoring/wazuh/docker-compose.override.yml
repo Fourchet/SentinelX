@@ -10,5 +10,4 @@ services:
 
 volumes:
   supportdesk_logs:
-    external: true
     name: supportdesk_logs

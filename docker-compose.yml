@@ -4,3 +4,10 @@ include:
   - supportdesk/docker-compose.yml
   - monitoring/prometheus/compose.yml
   - monitoring/grafana/compose.yml
+  - path:
+      - monitoring/wazuh/docker-compose.yml
+      - monitoring/wazuh/docker-compose.override.yml
+
+volumes:
+  supportdesk_logs:
+    name: supportdesk_logs
