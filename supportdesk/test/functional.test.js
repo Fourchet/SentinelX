@@ -126,6 +126,44 @@ test('GET /logout clears the session', live(), async () => {
   assert.strictEqual(res.headers.get('location'), '/login')
 })
 
+test('POST /tickets/:id/comment adds a comment to the ticket', live(), async () => {
+  const { cookie } = await login(USER)
+  const content = `functional test comment ${Date.now()}`
+  const res = await fetch(`${BASE}/tickets/1/comment`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ content })
+  })
+  assert.strictEqual(res.status, 302)
+  assert.strictEqual(res.headers.get('location'), '/tickets/1')
+  const page = await fetch(`${BASE}/tickets/1`, { headers: { cookie } })
+  assert.match(await page.text(), new RegExp(content))
+})
+
+test('GET /profile shows the profile page', live(), async () => {
+  const { cookie } = await login(USER)
+  const res = await fetch(`${BASE}/profile`, { headers: { cookie } })
+  assert.strictEqual(res.status, 200)
+  assert.match(await res.text(), /jdupont/)
+})
+
+test('POST /profile updates the display name', live(), async () => {
+  const { cookie } = await login(USER)
+  const update = (fields) => fetch(`${BASE}/profile`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(fields)
+  })
+  const res = await update({ display_name: 'Jean Test', theme: 'dark' })
+  assert.strictEqual(res.status, 302)
+  assert.strictEqual(res.headers.get('location'), '/profile')
+  const page = await fetch(`${BASE}/profile`, { headers: { cookie } })
+  assert.match(await page.text(), /Jean Test/)
+  await update({ display_name: '', theme: 'light' }) // back to the seeded values
+})
+
 test('GET /metrics exposes Prometheus text', live(), async () => {
   const res = await fetch(`${BASE}/metrics`)
   assert.strictEqual(res.status, 200)
