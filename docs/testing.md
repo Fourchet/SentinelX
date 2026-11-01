@@ -1,7 +1,7 @@
 # Tests
 
 Two kinds of tests: functional (do the endpoints behave correctly) and
-non-functional (performance, availability under load).
+non-functional (performance, security, availability).
 
 ## Functional tests
 
@@ -20,8 +20,8 @@ suite skips itself, so `npm test` stays green for the unit test alone.
 ### Coverage of the critical endpoints
 
 Coverage is measured as the share of critical endpoints that have at least one
-functional test. Last run: **12 of 16 = 75 %**, 16 of 16 functional tests passing
-(15 endpoint tests + 1 metrics unit test).
+functional test. Last run (2026-11-01): **16 of 16 = 100 %**. `npm test` runs 27 tests,
+27 passing: 18 endpoint tests, 8 security tests, 1 metrics unit test.
 
 | Endpoint | Tested | Case |
 | -------- | ------ | ---- |
@@ -37,13 +37,13 @@ functional test. Last run: **12 of 16 = 75 %**, 16 of 16 functional tests passin
 | GET /kb/view | yes | reads an existing document |
 | GET /admin | yes | 403 for a user, 200 for an admin |
 | GET /metrics | yes | Prometheus text |
-| POST /tickets/:id/comment | no | -- |
-| POST /admin/fetch | no | -- |
-| GET /profile | no | -- |
-| POST /profile | no | -- |
+| POST /tickets/:id/comment | yes | comment added and shown on the ticket |
+| POST /admin/fetch | yes | 403 for a user (`security.test.js`) |
+| GET /profile | yes | shows the profile |
+| POST /profile | yes | display name updated, then restored |
 
-The four untested endpoints are write paths (comment, profile) and the SSRF
-endpoint (`/admin/fetch`); they are next on the list.
+`POST /admin/fetch` is only tested on its access control: calling it as admin makes
+the server fetch a URL, which a test suite should not do.
 
 ## Non-functional tests
 
@@ -62,21 +62,22 @@ sleep 30                          # let Prometheus scrape the burst
 ./scripts/load-report.sh 2m
 ```
 
-Last measured run (20 workers, 60 s, app + Prometheus on one laptop):
+Last measured run (2026-11-01, 20 workers, 60 s, full stack with Wazuh on one laptop,
+reference traffic running at the same time):
 
 | Metric | Value |
 | ------ | ----- |
-| Requests sent | 53 725 |
-| Sustained throughput | ~895 req/s |
+| Requests sent | 49 290 |
+| Sustained throughput | ~820 req/s |
 | Latency p50 | 14 ms |
-| Latency p95 | 24 ms |
-| Latency p99 | 41 ms |
+| Latency p95 | 25 ms |
+| Latency p99 | 48 ms |
 | 5xx error ratio | 0 |
 
-p95 at 24 ms is well under the 300 ms target. No 5xx under load. The throughput
-reported by `load-report.sh` over a 2 minute window (~590 req/s) is lower than the
-895 req/s above because the window also covers idle time around the burst; the
-895 figure is the rate during the active 60 s.
+p95 at 25 ms is well under the 300 ms target. No 5xx under load. The throughput
+reported by `load-report.sh` over a 2 minute window (~470 req/s) is lower than the
+820 req/s above because the window also covers idle time around the burst; the
+820 figure is the rate during the active 60 s.
 
 This run also answers the bootstrap question "what does the graph show that
 `curl /metrics` did not": the load script's own client-side counter under-reports
@@ -125,10 +126,32 @@ The final check combines normal traffic and the load run, and confirms that
 legitimate traffic raises no detection alert:
 
 ```bash
-./scripts/traffic.sh 120          # normal traffic
-node scripts/load.js 60 20        # load
+./scripts/traffic.sh 300 &        # reference traffic (CONTRACT.md section 5)
+sleep 90
+node scripts/load.js 60 20        # load, in the middle of the traffic
 ```
 
-Under both, the application keeps serving `/metrics` and writing logs, and no
-`supportdesk` detection rule fires on the normal traffic (see
-`docs/alert-qualification.md` for the false positive rate).
+Last run (2026-11-01, stack started from a fresh clone):
+
+- Reference traffic: about 1 400 requests in 300 s, 0 errors.
+- Load: 49 290 requests in 60 s, 0 errors, p95 25 ms.
+- Wazuh alerts raised during the 300 s window: **0**, so no false positive under
+  load either (see `docs/alert-qualification.md`).
+
+### Healthchecks and start-up
+
+Every service in the final `docker-compose.yml` has a healthcheck, and services wait
+for their dependencies with `depends_on: condition: service_healthy`:
+
+| Service | Probe | Waits for |
+| ------- | ----- | --------- |
+| supportdesk | `GET /metrics` (not logged, not counted) | |
+| prometheus | `GET /-/healthy` | supportdesk |
+| grafana | `GET /api/health` | prometheus |
+| wazuh.indexer | HTTPS on 9200 answers (200 or 401) | |
+| wazuh.manager | `wazuh-analysisd` and `wazuh-logcollector` running | |
+| wazuh.dashboard | `GET /app/login` answers | wazuh.indexer, wazuh.manager |
+
+Measured cold start from a fresh clone (images already pulled): `docker compose up -d`
+returns in about 25 s, and all six services are `healthy` about 1 minute after launch.
+Check with `docker compose ps`.
