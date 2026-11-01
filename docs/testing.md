@@ -83,6 +83,30 @@ This run also answers the bootstrap question "what does the graph show that
 (concurrent workers), while Prometheus counts every request server-side and lets
 us read p95/p99, which a single `curl` cannot show.
 
+### Security
+
+File: `supportdesk/test/security.test.js` (run by `npm test` with the others).
+
+The first four tests need no server: they send requests through the real logger
+(`middleware/logger.js`) and read the JSON line it writes. The last four run against
+the live application, like the functional suite.
+
+| Test | Checks | Server |
+| ---- | ------ | ------ |
+| Body masking | `password`, `*secret*`, `*token*` values become `***` in `body` | no |
+| Query masking | Same rule in `query`, key matched case-insensitively | no |
+| Headers | Cookies and the `Authorization` header never appear in a log line | no |
+| Log injection | A field containing `"}\n{...}` stays inside one JSON line, no forged event | no |
+| Authentication | 7 protected pages answer 302 to `/login` without a session | yes |
+| Authorization | `POST /admin/fetch` (SSRF endpoint) answers 403 to a non-admin | yes |
+| Session | A forged `connect.sid` cookie gives no access | yes |
+| Account enumeration | A wrong password and an unknown account get the same answer | yes |
+
+These tests check the protections the application does have. The known weaknesses
+(SQL injection, path traversal, IDOR, XSS, SSRF, no rate limit, see
+`docs/application.md`) are kept on purpose: they are covered by the attack plans
+and the detection rules, not by these tests.
+
 ### Availability
 
 A restart of the application container was timed:
