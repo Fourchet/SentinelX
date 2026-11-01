@@ -84,4 +84,6 @@ Two scripts (see `scripts/`), run from the root:
 - `monitoring/wazuh/README.md`: the Wazuh stack
 - `docs/detection.md`: the detection rules
 - `docs/attack-plans/`: the attack plans
+- `docs/runbooks/`: the runbooks (what happened when each attack was run)
+- `docs/alert-qualification.md`: true/false positive report and false positive rate
 - `CONTRACT.md`: the interfaces shared between the three parts
