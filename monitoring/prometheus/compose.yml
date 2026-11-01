@@ -10,6 +10,15 @@ services:
     networks:
       - sentinel_net
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9090/-/healthy"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      supportdesk:
+        condition: service_healthy
 
 volumes:
   prometheus_data:
