@@ -43,6 +43,31 @@ Access:
 
 Wazuh takes about a minute to be ready the first time. Stop everything with `docker compose down`.
 
+## Change the Wazuh passwords
+
+The Wazuh indexer stores its passwords as hashes, so changing `INDEXER_PASSWORD`
+(user `admin`) or `DASHBOARD_PASSWORD` (user `kibanaserver`) in `.env` is not enough:
+you must also replace the matching hash.
+
+1. Generate a hash for the new password:
+
+```bash
+docker run --rm -it wazuh/wazuh-indexer:4.14.9 \
+  bash /usr/share/wazuh-indexer/plugins/opensearch-security/tools/hash.sh -p 'NewPassword'
+```
+
+2. Copy the printed hash into `monitoring/wazuh/config/wazuh_indexer/internal_users.yml`,
+   under `admin:` (for `INDEXER_PASSWORD`) or `kibanaserver:` (for `DASHBOARD_PASSWORD`).
+
+3. Put the same new password in `.env`.
+
+4. Recreate the stack so the new users are loaded (this wipes the indexer data):
+
+```bash
+docker compose down -v
+docker compose up -d --build
+```
+
 ## 4. Generate traffic
 
 Two scripts (see `scripts/`), run from the root:
