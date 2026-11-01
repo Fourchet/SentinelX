@@ -27,7 +27,7 @@ Application logs (`/app/logs/supportdesk.log`) for the 7 requests:
 | 6 | GET /tickets | `sort=(SELECT 1 FROM sqlite_master)` | 200 | http_request |
 | 7 | GET /tickets | `sort=title'` | 500 | server_error |
 
-Two payloads returned a 500 with a revealing message, logged verbatim:
+Three payloads returned a 500 with a revealing message, logged verbatim:
 
 - `#2` -> `SELECTs to the left and right of UNION do not have the same number of result columns`
 - `#3` -> `The supplied SQL string contains more than one statement`
