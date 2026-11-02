@@ -17,6 +17,13 @@ services:
     volumes:
       - supportdesk_logs:/app/logs
     restart: unless-stopped
+    healthcheck:
+      # /metrics is mounted before the logger: the probe is neither logged nor counted
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/metrics"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
     networks:
       - sentinel_net
 

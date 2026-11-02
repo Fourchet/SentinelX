@@ -79,6 +79,8 @@ Two scripts (see `scripts/`), run from the root:
 
 ## Documentation
 
+- `docs/application.md`: the application endpoints and accounts
+- `docs/testing.md`: functional and non-functional tests
 - `monitoring/grafana/README.md`: the Grafana dashboard
 - `monitoring/prometheus/README.md`: the metrics
 - `monitoring/wazuh/README.md`: the Wazuh stack

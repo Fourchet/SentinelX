@@ -1,6 +1,6 @@
 # SentinelX Contract
 
-**Version:** 1.1
+**Version:** 1.2
 
 This document defines the shared decisions of the team: log format, metrics endpoint, ports, network, and environment variables.
 
@@ -62,7 +62,7 @@ All fields are mandatory. They are never missing and never `null`. Unknown text:
 | prometheus      | 9090              | 9090              |
 | grafana         | 3001              | 3000              |
 | wazuh.dashboard | 443               | 5601              |
-| wazuh.manager   | 1514, 1515, 55000 | 1514, 1515, 55000 |
+| wazuh.manager   | 1514, 1515, 514/udp, 55000 | 1514, 1515, 514/udp, 55000 |
 | wazuh.indexer   | 9200              | 9200              |
 
 - All services run on a single Docker network: `sentinel_net`. They reach each other by name.
@@ -78,12 +78,45 @@ All fields are mandatory. They are never missing and never `null`. Unknown text:
 | `SESSION_SECRET` | none, required              | Session secret        |
 | `LOG_FILE`       | `/app/logs/supportdesk.log` | JSON log file         |
 
+Monitoring and detection stack:
+
+| Variable                 | Used by                         | Description                            |
+| ------------------------ | ------------------------------- | -------------------------------------- |
+| `GRAFANA_ADMIN_USER`     | grafana                         | Grafana admin login                    |
+| `GRAFANA_ADMIN_PASSWORD` | grafana                         | Grafana admin password                 |
+| `INDEXER_USERNAME`       | wazuh.manager, wazuh.dashboard  | Wazuh indexer user (`admin`)           |
+| `INDEXER_PASSWORD`       | wazuh.manager, wazuh.dashboard  | Wazuh indexer password                 |
+| `DASHBOARD_USERNAME`     | wazuh.dashboard                 | Dashboard user (`kibanaserver`)        |
+| `DASHBOARD_PASSWORD`     | wazuh.dashboard                 | Dashboard user password                |
+| `API_USERNAME`           | wazuh.manager, wazuh.dashboard  | Wazuh API user (`wazuh-wui`)           |
+| `API_PASSWORD`           | wazuh.manager, wazuh.dashboard  | Wazuh API password                     |
+
 - Secrets live in `.env`, which is never committed.
 - `.env.example` is committed, with fake values.
 
 ---
 
-## 5. Changes
+## 5. Reference traffic
+
+The normal traffic used to measure the false positive rate and to run the load tests.
+
+- Tool: `scripts/traffic.sh`, run from the repository root against `http://localhost:3000`.
+- Behavior: logs in with one of 4 seeded users (`jdupont`, `mmartin`, `tchamberlain`,
+  `kwhite`), visits `/dashboard`, `/tickets`, one `/tickets/:id`, searches `printer`,
+  visits `/kb` and `/profile`, logs out, then waits 0.5 to 2 s. 8 requests per cycle.
+- Volume: about 1 400 requests per 300 s run (about 175 cycles, 4 to 5 req/s), measured on 2026-11-01.
+- Duration: **300 s** (`./scripts/traffic.sh 300`).
+- The script is frozen before a measurement. Any change to it invalidates earlier measurements.
+
+---
+
+## 6. Changes
 
 - Any change to this contract is validated by the team before it is applied.
 - It increments the version and is recorded in the table below.
+
+| Version | Date       | Change                                                                      |
+| ------- | ---------- | --------------------------------------------------------------------------- |
+| 1.0     | 2026-10-20 | First version: logs, metrics, ports, network, environment variables.        |
+| 1.1     | 2026-10-30 | Metric names prefixed with `supportdesk_`, labels listed.                   |
+| 1.2     | 2026-11-01 | Monitoring and Wazuh environment variables, reference traffic, change log.  |
